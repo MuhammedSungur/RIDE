@@ -1,0 +1,110 @@
+use std::collections::HashSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone)]
+pub struct FileEntry {
+    pub path: PathBuf,
+    pub name: String,
+    pub depth: usize,
+    pub is_dir: bool,
+    pub expanded: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct FileTree {
+    pub root: PathBuf,
+    pub expanded_dirs: HashSet<PathBuf>,
+    pub entries: Vec<FileEntry>,
+    pub scroll_y: f32,
+}
+
+const IGNORED_DIRS: &[&str] = &[".git", "target", "node_modules", "__pycache__", ".venv", "dist"];
+
+impl FileTree {
+    pub fn new(root: PathBuf) -> Self {
+        let mut expanded = HashSet::new();
+        expanded.insert(root.clone());
+        let mut tree = Self {
+            root,
+            expanded_dirs: expanded,
+            entries: Vec::new(),
+            scroll_y: 0.0,
+        };
+        tree.refresh();
+        tree
+    }
+
+    pub fn root_name(&self) -> String {
+        self.root
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("WORKSPACE")
+            .to_uppercase()
+    }
+
+    pub fn refresh(&mut self) {
+        self.entries.clear();
+        self.walk_dir(&self.root.clone(), 0);
+    }
+
+    fn walk_dir(&mut self, dir: &Path, depth: usize) {
+        let Ok(read_dir) = fs::read_dir(dir) else {
+            return;
+        };
+
+        let mut dirs = Vec::new();
+        let mut files = Vec::new();
+
+        for item in read_dir.flatten() {
+            let path = item.path();
+            let name = item.file_name().to_string_lossy().to_string();
+            let is_dir = path.is_dir();
+
+            if is_dir && IGNORED_DIRS.contains(&name.as_str()) {
+                continue;
+            }
+            if is_dir {
+                dirs.push((name, path));
+            } else {
+                files.push((name, path));
+            }
+        }
+
+        dirs.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+        files.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+
+        for (name, path) in dirs {
+            let expanded = self.expanded_dirs.contains(&path);
+            self.entries.push(FileEntry {
+                path: path.clone(),
+                name,
+                depth,
+                is_dir: true,
+                expanded,
+            });
+            if expanded && depth < 8 {
+                self.walk_dir(&path, depth + 1);
+            }
+        }
+
+        for (name, path) in files {
+            self.entries.push(FileEntry {
+                path,
+                name,
+                depth,
+                is_dir: false,
+                expanded: false,
+            });
+        }
+    }
+
+    pub fn toggle_dir(&mut self, path: &Path) {
+        if self.expanded_dirs.contains(path) {
+            self.expanded_dirs.remove(path);
+        } else {
+            self.expanded_dirs.insert(path.to_path_buf());
+        }
+        self.refresh();
+    }
+}

@@ -1,0 +1,12 @@
+[package]
+name = "ride-render"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ride-core = { path = "../ride-core" }
+bytemuck.workspace = true
+wgpu.workspace = true
+glyphon.workspace = true
+winit.workspace = true
+pollster.workspace = true

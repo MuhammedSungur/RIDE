@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="R.Ide/ App Icon">
+  <defs>
+    <radialGradient id="iconBg" cx="35%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#191D27"/>
+      <stop offset="100%" stop-color="#0C0E13"/>
+    </radialGradient>
+    <linearGradient id="iconOrange" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF9248"/>
+      <stop offset="60%" stop-color="#FF6B1A"/>
+      <stop offset="100%" stop-color="#E54D00"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="256" height="256" rx="56" fill="url(#iconBg)"/>
+  <rect x="2" y="2" width="252" height="252" rx="54" fill="none" stroke="#252B3B" stroke-width="3"/>
+
+  <!-- Bold R -->
+  <text x="48" y="176" font-family="'JetBrains Mono', 'Fira Code', 'SF Mono', monospace" font-size="136" font-weight="800" fill="url(#iconOrange)">R</text>
+
+  <!-- Cursor dot -->
+  <rect x="136" y="156" width="18" height="18" rx="3" fill="#FFA94D"/>
+
+  <!-- Forward slash -->
+  <polygon points="196,76 218,76 180,180 158,180" fill="url(#iconOrange)"/>
+</svg>

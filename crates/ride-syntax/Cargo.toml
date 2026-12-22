@@ -1,0 +1,7 @@
+[package]
+name = "ride-syntax"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ride-core = { path = "../ride-core" }

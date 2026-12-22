@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220" width="640" height="220" role="img" aria-label="R.Ide/ Logo">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#171A22"/>
+      <stop offset="100%" stop-color="#0D0F14"/>
+    </radialGradient>
+    <linearGradient id="orangeMain" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF8A3D"/>
+      <stop offset="55%" stop-color="#FF6B1A"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+    <linearGradient id="orangeSlash" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFA94D"/>
+      <stop offset="100%" stop-color="#FF5500"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Dark background card -->
+  <rect width="640" height="220" rx="28" fill="url(#bgGlow)"/>
+  <rect x="1" y="1" width="638" height="218" rx="27" fill="none" stroke="#232836" stroke-width="2"/>
+
+  <!-- Wordmark: R . Ide / -->
+  <g font-family="'JetBrains Mono', 'Fira Code', 'SF Mono', 'Cascadia Code', monospace" text-anchor="start">
+    <!-- R -->
+    <text x="122" y="142" font-size="104" font-weight="800" fill="url(#orangeMain)" letter-spacing="-3">R</text>
+
+    <!-- Square pixel/cursor dot -->
+    <rect x="192" y="124" width="18" height="18" rx="3" fill="#FFA94D"/>
+
+    <!-- Ide -->
+    <text x="224" y="142" font-size="96" font-weight="600" fill="url(#orangeMain)" letter-spacing="-2">Ide</text>
+
+    <!-- Crisp geometric forward slash -->
+    <polygon points="486,62 508,62 468,158 446,158" fill="url(#orangeSlash)"/>
+  </g>
+</svg>
