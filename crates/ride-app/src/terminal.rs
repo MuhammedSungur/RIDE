@@ -7,8 +7,11 @@ use std::thread;
 
 #[derive(Debug, Clone)]
 pub struct TermSpan {
+    pub start_col: usize,
+    pub char_len: usize,
     pub text: String,
     pub fg: Option<Color>,
+    pub bg: Option<Color>,
     pub bold: bool,
 }
 
@@ -154,7 +157,10 @@ impl EmbeddedTerminal {
         let mut rows = Vec::with_capacity(rows_n as usize);
         for r in 0..rows_n {
             let mut spans: Vec<TermSpan> = Vec::new();
+            let mut cur_start_col: usize = 0;
+            let mut cur_char_len: usize = 0;
             let mut cur_fg: Option<Color> = None;
+            let mut cur_bg: Option<Color> = None;
             let mut cur_bold = false;
             let mut cur_text = String::new();
 
@@ -166,32 +172,58 @@ impl EmbeddedTerminal {
                     continue;
                 }
                 let fg = vt_color_to_ride(cell.fgcolor());
+                let bg = vt_color_to_ride(cell.bgcolor());
                 let bold = cell.bold();
                 let ch = if cell.has_contents() {
                     cell.contents()
                 } else {
                     " ".to_string()
                 };
-                if !cur_text.is_empty() && (fg != cur_fg || bold != cur_bold) {
+
+                if !cur_text.is_empty() && (fg != cur_fg || bg != cur_bg || bold != cur_bold) {
                     spans.push(TermSpan {
+                        start_col: cur_start_col,
+                        char_len: cur_char_len,
                         text: std::mem::take(&mut cur_text),
                         fg: cur_fg,
+                        bg: cur_bg,
                         bold: cur_bold,
                     });
+                    cur_start_col = c as usize;
+                    cur_char_len = 0;
+                } else if cur_text.is_empty() {
+                    cur_start_col = c as usize;
+                    cur_char_len = 0;
                 }
                 cur_fg = fg;
+                cur_bg = bg;
                 cur_bold = bold;
                 cur_text.push_str(&ch);
+                cur_char_len += if cell.is_wide() { 2 } else { 1 };
             }
 
             if !cur_text.is_empty() {
-                let trimmed = cur_text.trim_end().to_string();
-                if !trimmed.is_empty() {
+                if cur_bg.is_some() {
                     spans.push(TermSpan {
-                        text: trimmed,
+                        start_col: cur_start_col,
+                        char_len: cur_char_len,
+                        text: cur_text,
                         fg: cur_fg,
+                        bg: cur_bg,
                         bold: cur_bold,
                     });
+                } else {
+                    let trimmed = cur_text.trim_end().to_string();
+                    if !trimmed.is_empty() {
+                        spans.push(TermSpan {
+                            start_col: cur_start_col,
+                            char_len: trimmed.chars().count(),
+                            text: trimmed,
+                            fg: cur_fg,
+                            bg: None,
+                            bold: cur_bold,
+                        });
+                    }
                 }
             }
             rows.push(spans);

@@ -64,8 +64,14 @@ pub struct ThemeFile {
     pub syntax: SyntaxHex,
 }
 
+fn default_title_bar() -> String {
+    "#161B26".to_string()
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct UiHex {
+    #[serde(default = "default_title_bar")]
+    pub bg_title_bar: String,
     pub bg_editor: String,
     pub bg_sidebar: String,
     pub bg_activity_bar: String,
@@ -109,6 +115,7 @@ pub struct SyntaxHex {
 
 #[derive(Debug, Clone)]
 pub struct UiColors {
+    pub bg_title_bar: Color,
     pub bg_editor: Color,
     pub bg_sidebar: Color,
     pub bg_activity_bar: Color,
@@ -174,6 +181,7 @@ impl Theme {
         Self {
             name: tf.name,
             ui: UiColors {
+                bg_title_bar: Color::from_hex(&u.bg_title_bar),
                 bg_editor: Color::from_hex(&u.bg_editor),
                 bg_sidebar: Color::from_hex(&u.bg_sidebar),
                 bg_activity_bar: Color::from_hex(&u.bg_activity_bar),
@@ -225,7 +233,8 @@ impl Theme {
     pub fn midnight_slate() -> Self {
         let mut t = Self::obsidian_orange();
         t.name = "RIDE Midnight Slate".to_string();
-        t.ui.bg_editor = Color::from_hex("#0E141B");
+        t.ui.bg_title_bar = Color::from_hex("#131C28");
+        t.ui.bg_editor = Color::from_hex("#0D131C");
         t.ui.bg_sidebar = Color::from_hex("#121A24");
         t.ui.bg_activity_bar = Color::from_hex("#0A0F15");
         t.ui.bg_tab_bar = Color::from_hex("#121A24");

@@ -9,6 +9,13 @@ pub struct Cursor {
     pub col: usize,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SearchMatch {
+    pub line: usize,
+    pub start_col: usize,
+    pub end_col: usize,
+}
+
 #[derive(Debug, Clone)]
 struct UndoState {
     text: String,
@@ -339,5 +346,130 @@ impl TextBuffer {
             line: clamped_line,
             col: clamped_col,
         };
+    }
+
+    pub fn select_word_at(&mut self, line: usize, col: usize) {
+        let max_line = self.line_count().saturating_sub(1);
+        let l = line.min(max_line);
+        let text = self.line_text(l);
+        let chars: Vec<char> = text.chars().collect();
+        if chars.is_empty() {
+            self.set_cursor(l, 0, false);
+            return;
+        }
+        let c = col.min(chars.len().saturating_sub(1));
+        let is_word = |ch: char| ch.is_alphanumeric() || ch == '_';
+        if !is_word(chars[c]) {
+            self.selection_anchor = Some(Cursor { line: l, col: c });
+            self.cursor = Cursor {
+                line: l,
+                col: (c + 1).min(chars.len()),
+            };
+            return;
+        }
+        let mut start = c;
+        while start > 0 && is_word(chars[start - 1]) {
+            start -= 1;
+        }
+        let mut end = c + 1;
+        while end < chars.len() && is_word(chars[end]) {
+            end += 1;
+        }
+        self.selection_anchor = Some(Cursor {
+            line: l,
+            col: start,
+        });
+        self.cursor = Cursor { line: l, col: end };
+    }
+
+    pub fn insert_text_smart(&mut self, s: &str) {
+        if s.chars().count() == 1 {
+            let ch = s.chars().next().unwrap();
+            let line_str = self.line_text(self.cursor.line);
+            let next_ch = line_str.chars().nth(self.cursor.col);
+
+            // Skip over already-typed closing delimiter
+            if matches!(ch, ')' | ']' | '}' | '"' | '\'') && next_ch == Some(ch) {
+                self.move_right(false);
+                return;
+            }
+
+            let pair = match ch {
+                '(' => Some("()"),
+                '[' => Some("[]"),
+                '{' => Some("{}"),
+                '"' => Some("\"\""),
+                '\'' if self.language != Language::Rust => Some("''"),
+                _ => None,
+            };
+            if let Some(p) = pair {
+                if self.selection_range().is_none() {
+                    self.insert_str(p);
+                    self.move_left(false);
+                    return;
+                }
+            }
+        }
+        self.insert_str(s);
+    }
+
+    pub fn toggle_line_comment(&mut self) {
+        self.push_undo();
+        let prefix = self.language.comment_prefix();
+        let trimmed_prefix = prefix.trim_end();
+        let line_idx = self.cursor.line;
+        let line_str = self.line_text(line_idx);
+        let leading_ws: usize = line_str
+            .chars()
+            .take_while(|c| *c == ' ' || *c == '\t')
+            .count();
+        let rest: String = line_str.chars().skip(leading_ws).collect();
+        let line_start = self.rope.line_to_char(line_idx);
+
+        if rest.starts_with(prefix) {
+            let remove_len = prefix.chars().count();
+            self.rope
+                .remove(line_start + leading_ws..line_start + leading_ws + remove_len);
+            self.cursor.col = self.cursor.col.saturating_sub(remove_len);
+        } else if rest.starts_with(trimmed_prefix) {
+            let remove_len = trimmed_prefix.chars().count();
+            self.rope
+                .remove(line_start + leading_ws..line_start + leading_ws + remove_len);
+            self.cursor.col = self.cursor.col.saturating_sub(remove_len);
+        } else {
+            self.rope.insert(line_start + leading_ws, prefix);
+            self.cursor.col += prefix.chars().count();
+        }
+        self.dirty = true;
+    }
+
+    pub fn find_all(&self, query: &str) -> Vec<SearchMatch> {
+        let q = query.trim();
+        if q.is_empty() {
+            return Vec::new();
+        }
+        let q_lower = q.to_lowercase();
+        let q_chars = q_lower.chars().count();
+        let mut results = Vec::new();
+
+        for line_idx in 0..self.line_count() {
+            let line_str = self.line_text(line_idx);
+            let lower = line_str.to_lowercase();
+            let mut search_from = 0;
+            while let Some(pos) = lower[search_from..].find(&q_lower) {
+                let byte_idx = search_from + pos;
+                let start_col = lower[..byte_idx].chars().count();
+                results.push(SearchMatch {
+                    line: line_idx,
+                    start_col,
+                    end_col: start_col + q_chars,
+                });
+                search_from = byte_idx + q_lower.len();
+                if results.len() >= 1000 {
+                    return results;
+                }
+            }
+        }
+        results
     }
 }

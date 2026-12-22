@@ -1,7 +1,7 @@
 use bytemuck::{Pod, Zeroable};
 use glyphon::{
     Attrs, Buffer, Cache, Color as GlyphColor, Family, FontSystem, Metrics, Resolution, Shaping,
-    SwashCache, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport, Weight,
+    SwashCache, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport, Weight, Wrap,
 };
 use ride_core::Color;
 use std::collections::hash_map::DefaultHasher;
@@ -51,8 +51,8 @@ pub struct TextCommand {
 impl TextCommand {
     fn cache_key(&self) -> u64 {
         let mut h = DefaultHasher::new();
-        self.max_w.to_bits().hash(&mut h);
-        self.max_h.to_bits().hash(&mut h);
+        // Wrap::None is active, so shaping does not depend on max_w/max_h (clipping is done by TextBounds).
+        // Excluding max_w/max_h gives 100% cache hit rate during live window & panel resizing!
         self.font_size.to_bits().hash(&mut h);
         self.line_height.to_bits().hash(&mut h);
         self.spans.len().hash(&mut h);
@@ -282,6 +282,7 @@ pub struct GpuRenderer {
     text_renderer_overlay: TextRenderer,
     text_cache: HashMap<u64, CachedBuffer>,
     frame_counter: u64,
+    pending_resize: Option<(u32, u32)>,
     pub width: u32,
     pub height: u32,
 }
@@ -334,15 +335,23 @@ impl GpuRenderer {
             .find(|f| f.is_srgb())
             .unwrap_or(caps.formats[0]);
 
+        let present_mode = if caps.present_modes.contains(&wgpu::PresentMode::Mailbox) {
+            wgpu::PresentMode::Mailbox
+        } else if caps.present_modes.contains(&wgpu::PresentMode::FifoRelaxed) {
+            wgpu::PresentMode::FifoRelaxed
+        } else {
+            wgpu::PresentMode::Fifo
+        };
+
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format: surface_format,
             width,
             height,
-            present_mode: wgpu::PresentMode::Fifo,
+            present_mode,
             alpha_mode: caps.alpha_modes[0],
             view_formats: vec![],
-            desired_maximum_frame_latency: 2,
+            desired_maximum_frame_latency: 1,
         };
         surface.configure(&device, &config);
 
@@ -494,6 +503,7 @@ impl GpuRenderer {
             text_renderer_overlay,
             text_cache: HashMap::with_capacity(256),
             frame_counter: 0,
+            pending_resize: None,
             width,
             height,
         })
@@ -505,6 +515,16 @@ impl GpuRenderer {
         }
         self.width = width;
         self.height = height;
+        self.pending_resize = Some((width, height));
+    }
+
+    fn apply_pending_resize(&mut self) {
+        let Some((width, height)) = self.pending_resize.take() else {
+            return;
+        };
+        if self.config.width == width && self.config.height == height {
+            return;
+        }
         self.config.width = width;
         self.config.height = height;
         self.surface.configure(&self.device, &self.config);
@@ -530,17 +550,15 @@ impl GpuRenderer {
                     &mut self.font_system,
                     Metrics::new(cmd.font_size, cmd.line_height),
                 );
-                buf.set_size(
-                    &mut self.font_system,
-                    Some(cmd.max_w.max(1.0)),
-                    Some(cmd.max_h.max(1.0)),
-                );
+                buf.set_wrap(&mut self.font_system, Wrap::None);
+                buf.set_size(&mut self.font_system, None, None);
+                let font_family = Family::Name("JetBrainsMonoNL Nerd Font Mono");
                 let rich_spans: Vec<(&str, Attrs<'_>)> = cmd
                     .spans
                     .iter()
                     .map(|s| {
                         let mut attrs = Attrs::new()
-                            .family(Family::Monospace)
+                            .family(font_family)
                             .color(GlyphColor::rgba(s.color.r, s.color.g, s.color.b, s.color.a));
                         if s.bold {
                             attrs = attrs.weight(Weight::BOLD);
@@ -551,8 +569,8 @@ impl GpuRenderer {
                 buf.set_rich_text(
                     &mut self.font_system,
                     rich_spans,
-                    Attrs::new().family(Family::Monospace),
-                    Shaping::Basic,
+                    Attrs::new().family(font_family),
+                    Shaping::Advanced,
                 );
                 buf.shape_until_scroll(&mut self.font_system, false);
                 self.text_cache.insert(
@@ -570,6 +588,7 @@ impl GpuRenderer {
 
     pub fn render(&mut self, scene: &Scene) -> Result<(), wgpu::SurfaceError> {
         self.frame_counter = self.frame_counter.wrapping_add(1);
+        self.apply_pending_resize();
 
         let frame = self.surface.get_current_texture()?;
         let view = frame

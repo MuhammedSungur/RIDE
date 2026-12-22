@@ -319,7 +319,9 @@ pub fn highlight_line(line: &str, lang: Language) -> Vec<HighlightSpan> {
                     && word.chars().any(|c| c.is_ascii_lowercase()))
             {
                 TokenKind::TypeName
-            } else if next_non_ws == Some(b'(') || next_non_ws == Some(b'!') {
+            } else if next_non_ws == Some(b'!') {
+                TokenKind::Attribute
+            } else if next_non_ws == Some(b'(') {
                 TokenKind::Function
             } else if lang == Language::Json && next_non_ws == Some(b':') {
                 TokenKind::Keyword
@@ -373,5 +375,16 @@ pub fn highlight_line(line: &str, lang: Language) -> Vec<HighlightSpan> {
         });
     }
 
-    spans
+    // Coalesce adjacent spans with the same TokenKind for crisp, fast GPU text shaping
+    let mut merged: Vec<HighlightSpan> = Vec::with_capacity(spans.len());
+    for sp in spans {
+        if let Some(last) = merged.last_mut() {
+            if last.kind == sp.kind && last.end == sp.start {
+                last.end = sp.end;
+                continue;
+            }
+        }
+        merged.push(sp);
+    }
+    merged
 }

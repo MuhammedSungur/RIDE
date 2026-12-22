@@ -64,4 +64,11 @@ impl Language {
             Self::PlainText => "Plain Text",
         }
     }
+
+    pub fn comment_prefix(self) -> &'static str {
+        match self {
+            Self::Python | Self::Toml | Self::Shell => "# ",
+            _ => "// ",
+        }
+    }
 }

@@ -107,4 +107,97 @@ impl FileTree {
         }
         self.refresh();
     }
+
+    /// Collects all files in the workspace recursively for Ctrl+P Quick Open.
+    pub fn all_files(&self) -> Vec<(String, PathBuf)> {
+        let mut out = Vec::new();
+        self.collect_files(&self.root, 0, &mut out);
+        out.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+        out
+    }
+
+    fn collect_files(&self, dir: &Path, depth: usize, out: &mut Vec<(String, PathBuf)>) {
+        if depth > 8 || out.len() >= 2000 {
+            return;
+        }
+        let Ok(read_dir) = fs::read_dir(dir) else {
+            return;
+        };
+        for item in read_dir.flatten() {
+            let path = item.path();
+            let name = item.file_name().to_string_lossy().to_string();
+            if path.is_dir() {
+                if IGNORED_DIRS.contains(&name.as_str()) {
+                    continue;
+                }
+                self.collect_files(&path, depth + 1, out);
+            } else {
+                let rel = path
+                    .strip_prefix(&self.root)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .to_string();
+                out.push((rel, path));
+            }
+        }
+    }
+
+    pub fn create_file_in(&mut self, base_dir: &Path, rel_path: &str) -> Result<PathBuf, String> {
+        let trimmed = rel_path.trim().trim_start_matches('/');
+        if trimmed.is_empty() {
+            return Err("Empty file name".to_string());
+        }
+        let full = base_dir.join(trimmed);
+        if let Some(parent) = full.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            self.expanded_dirs.insert(parent.to_path_buf());
+        }
+        if !full.exists() {
+            fs::write(&full, "").map_err(|e| e.to_string())?;
+        }
+        self.refresh();
+        Ok(full)
+    }
+
+    pub fn create_dir_in(&mut self, base_dir: &Path, rel_path: &str) -> Result<PathBuf, String> {
+        let trimmed = rel_path.trim().trim_start_matches('/');
+        if trimmed.is_empty() {
+            return Err("Empty folder name".to_string());
+        }
+        let full = base_dir.join(trimmed);
+        fs::create_dir_all(&full).map_err(|e| e.to_string())?;
+        self.expanded_dirs.insert(base_dir.to_path_buf());
+        self.expanded_dirs.insert(full.clone());
+        self.refresh();
+        Ok(full)
+    }
+
+    pub fn move_entry(&mut self, src: &Path, target_dir: &Path) -> Result<PathBuf, String> {
+        if !src.exists() {
+            return Err("Source does not exist".to_string());
+        }
+        if !target_dir.is_dir() {
+            return Err("Target is not a directory".to_string());
+        }
+        if src == target_dir || target_dir.starts_with(src) {
+            return Err("Cannot move a folder into itself".to_string());
+        }
+        let Some(file_name) = src.file_name() else {
+            return Err("Invalid source name".to_string());
+        };
+        let dest = target_dir.join(file_name);
+        if dest == src {
+            return Ok(dest);
+        }
+        if dest.exists() {
+            return Err(format!("Target already exists: {}", dest.display()));
+        }
+        fs::rename(src, &dest).map_err(|e| e.to_string())?;
+        if self.expanded_dirs.remove(src) {
+            self.expanded_dirs.insert(dest.clone());
+        }
+        self.expanded_dirs.insert(target_dir.to_path_buf());
+        self.refresh();
+        Ok(dest)
+    }
 }
