@@ -1,0 +1,11 @@
+id = "todo-scanner"
+name = "TODO Scanner"
+version = "0.1.0"
+description = "Scans the workspace for TODO, FIXME, and HACK annotations and outputs structured JSON."
+enabled = true
+
+[[commands]]
+id = "todo-scanner.scan"
+title = "TODO Scanner: Scan Workspace"
+executable = "python3"
+args = ["run.py"]

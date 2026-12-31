@@ -1,0 +1,10 @@
+[package]
+name = "ride-lsp"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ride-core = { path = "../ride-core" }
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true

@@ -53,6 +53,48 @@ impl Color {
             self.a as f32 / 255.0,
         ]
     }
+
+    /// Returns a copy of this color with an explicit alpha byte.
+    pub const fn with_alpha(self, a: u8) -> Self {
+        Self { a, ..self }
+    }
+
+    /// Scales this color's alpha by `factor` in `0.0..=1.0`.
+    pub fn with_alpha_f32(self, factor: f32) -> Self {
+        let a = ((self.a as f32) * factor.clamp(0.0, 1.0)).round() as u8;
+        Self { a, ..self }
+    }
+
+    /// Linearly interpolates between `self` and `other` by `t` in `0.0..=1.0`.
+    pub fn lerp(self, other: Self, t: f32) -> Self {
+        let t = t.clamp(0.0, 1.0);
+        let inv = 1.0 - t;
+        Self {
+            r: (self.r as f32 * inv + other.r as f32 * t).round() as u8,
+            g: (self.g as f32 * inv + other.g as f32 * t).round() as u8,
+            b: (self.b as f32 * inv + other.b as f32 * t).round() as u8,
+            a: (self.a as f32 * inv + other.a as f32 * t).round() as u8,
+        }
+    }
+
+    /// Shifts RGB channels toward white (`amount > 0`) or black (`amount < 0`).
+    pub fn brighten(self, amount: f32) -> Self {
+        let shift = |c: u8| -> u8 {
+            if amount >= 0.0 {
+                let f = c as f32;
+                (f + (255.0 - f) * amount.clamp(0.0, 1.0)).round() as u8
+            } else {
+                let f = c as f32;
+                (f * (1.0 + amount.clamp(-1.0, 0.0))).round() as u8
+            }
+        };
+        Self {
+            r: shift(self.r),
+            g: shift(self.g),
+            b: shift(self.b),
+            a: self.a,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

@@ -1,0 +1,11 @@
+id = "git-stats"
+name = "Git Stats"
+version = "0.1.0"
+description = "Reports current git branch, total commit count, and top contributors for the workspace."
+enabled = true
+
+[[commands]]
+id = "git-stats.report"
+title = "Git Stats: Repository Summary"
+executable = "sh"
+args = ["run.sh"]

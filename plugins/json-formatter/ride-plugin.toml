@@ -1,0 +1,11 @@
+id = "json-formatter"
+name = "JSON Formatter"
+version = "0.1.0"
+description = "Validates and pretty-prints JSON text or files with configurable indentation."
+enabled = true
+
+[[commands]]
+id = "json-formatter.format"
+title = "JSON Formatter: Format & Validate"
+executable = "python3"
+args = ["run.py"]

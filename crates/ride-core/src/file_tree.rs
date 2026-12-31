@@ -19,7 +19,28 @@ pub struct FileTree {
     pub scroll_y: f32,
 }
 
-const IGNORED_DIRS: &[&str] = &[".git", "target", "node_modules", "__pycache__", ".venv", "dist"];
+const IGNORED_DIRS: &[&str] = &[
+    ".git",
+    "target",
+    "node_modules",
+    "__pycache__",
+    ".venv",
+    "dist",
+    "build",
+    "cmake-build-debug",
+    "cmake-build-release",
+    "CMakeFiles",
+    "out",
+    ".cache",
+    ".next",
+    ".nuxt",
+    ".turbo",
+    ".svelte-kit",
+    "coverage",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+];
 
 impl FileTree {
     pub fn new(root: PathBuf) -> Self {
@@ -199,5 +220,42 @@ impl FileTree {
         self.expanded_dirs.insert(target_dir.to_path_buf());
         self.refresh();
         Ok(dest)
+    }
+
+    pub fn rename_entry(&mut self, src: &Path, new_name: &str) -> Result<PathBuf, String> {
+        let trimmed = new_name.trim();
+        if trimmed.is_empty() || trimmed.contains('/') || trimmed.contains('\\') {
+            return Err("Invalid new name".to_string());
+        }
+        let Some(parent) = src.parent() else {
+            return Err("Cannot rename root".to_string());
+        };
+        let dest = parent.join(trimmed);
+        if dest == src {
+            return Ok(dest);
+        }
+        if dest.exists() {
+            return Err(format!("Already exists: {trimmed}"));
+        }
+        fs::rename(src, &dest).map_err(|e| e.to_string())?;
+        if self.expanded_dirs.remove(src) {
+            self.expanded_dirs.insert(dest.clone());
+        }
+        self.refresh();
+        Ok(dest)
+    }
+
+    pub fn delete_entry(&mut self, target: &Path) -> Result<(), String> {
+        if target == self.root {
+            return Err("Cannot delete workspace root".to_string());
+        }
+        if target.is_dir() {
+            fs::remove_dir_all(target).map_err(|e| e.to_string())?;
+            self.expanded_dirs.remove(target);
+        } else if target.exists() {
+            fs::remove_file(target).map_err(|e| e.to_string())?;
+        }
+        self.refresh();
+        Ok(())
     }
 }

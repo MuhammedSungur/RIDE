@@ -10,9 +10,13 @@ path = "src/main.rs"
 [dependencies]
 ride-core = { path = "../ride-core" }
 ride-syntax = { path = "../ride-syntax" }
+ride-lsp = { path = "../ride-lsp" }
 ride-render = { path = "../ride-render" }
 winit.workspace = true
 wgpu.workspace = true
 portable-pty.workspace = true
 vt100.workspace = true
 arboard.workspace = true
+image.workspace = true
+cpal.workspace = true
+serde_json.workspace = true

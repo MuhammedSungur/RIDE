@@ -3,12 +3,13 @@ resolver = "2"
 members = [
     "crates/ride-core",
     "crates/ride-syntax",
+    "crates/ride-lsp",
     "crates/ride-render",
     "crates/ride-app",
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.3.0"
 edition = "2024"
 authors = ["RIDE Contributors"]
 license = "MIT"
@@ -16,6 +17,7 @@ license = "MIT"
 [workspace.dependencies]
 ropey = "1.6"
 serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
 toml = "0.8"
 bytemuck = { version = "1.21", features = ["derive"] }
 winit = "0.30"
@@ -26,8 +28,9 @@ portable-pty = "0.8"
 vt100 = "0.15"
 arboard = "3.4"
 dirs = "5.0"
+image = "0.25"
+cpal = "0.15"
 
 # Compile dependencies with full optimizations even in `cargo run` (Bevy/Zed pattern)
 [profile.dev.package."*"]
 opt-level = 3
-

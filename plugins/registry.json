@@ -1,0 +1,37 @@
+{
+  "plugins": [
+    {
+      "id": "todo-scanner",
+      "name": "TODO Scanner",
+      "version": "0.1.0",
+      "description": "Scans the workspace for TODO, FIXME, and HACK annotations and outputs structured JSON.",
+      "author": "RIDE Team",
+      "tags": ["todo", "fixme", "hack", "search", "diagnostics"],
+      "source_path": "plugins/todo-scanner",
+      "repo_url": "https://github.com/ride-editor/ride",
+      "min_ride_version": "0.3.0"
+    },
+    {
+      "id": "git-stats",
+      "name": "Git Stats",
+      "version": "0.1.0",
+      "description": "Reports current git branch, total commit count, and top contributors for the workspace.",
+      "author": "RIDE Team",
+      "tags": ["git", "stats", "analytics", "vcs"],
+      "source_path": "plugins/git-stats",
+      "repo_url": "https://github.com/ride-editor/ride",
+      "min_ride_version": "0.3.0"
+    },
+    {
+      "id": "json-formatter",
+      "name": "JSON Formatter",
+      "version": "0.1.0",
+      "description": "Validates and pretty-prints JSON text or files with configurable indentation.",
+      "author": "RIDE Team",
+      "tags": ["json", "format", "pretty-print", "validate"],
+      "source_path": "plugins/json-formatter",
+      "repo_url": "https://github.com/ride-editor/ride",
+      "min_ride_version": "0.3.0"
+    }
+  ]
+}
