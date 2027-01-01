@@ -1,12 +1,99 @@
-# RIDE
+<div align="center">
 
-RIDE is a native, GPU-accelerated code editor and IDE written in Rust using `wgpu` and `glyphon`.
+<img src="assets/ride-logo.svg" alt="R.Ide/ Logo" width="460" />
 
-Repository: [github.com/MuhammedSungur/RIDE](https://github.com/MuhammedSungur/RIDE)
+### A native, GPU-accelerated code editor and IDE written in Rust
+
+Built from the ground up with **`wgpu`**, **`glyphon`**, **`winit`**, and **Tree-sitter** — combining low-latency rendering, incremental AST intelligence, built-in LSP/DAP, PTY terminal, Git, and remote SSH workspaces.
+
+<p>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-Edition%202024-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Rust Edition 2024" /></a>
+  <img src="https://img.shields.io/badge/Version-0.3.0-FF6B1A?style=for-the-badge" alt="Version 0.3.0" />
+  <img src="https://img.shields.io/badge/GPU-wgpu%2024%20%2B%20glyphon-171A22?style=for-the-badge&logo=webgpu&logoColor=FF8A3D" alt="wgpu + glyphon" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-232836?style=for-the-badge" alt="MIT License" /></a>
+</p>
+
+<p>
+  <a href="#features">Features</a> •
+  <a href="#architecture">Architecture</a> •
+  <a href="#languages--toolchains">Languages & Toolchains</a> •
+  <a href="#keyboard-shortcuts">Shortcuts</a> •
+  <a href="#building-and-running">Build & Run</a> •
+  <a href="#plugins">Plugins</a>
+</p>
+
+<br />
+
+<img src="assets/screenshots/ride-main.png" alt="RIDE — GPU-accelerated Rust IDE with Explorer, Editor, Minimap, and Integrated Terminal" width="100%" />
+
+<sub><i>RIDE v0.3 running the built-in Obsidian &amp; Orange theme with Explorer, Minimap, Git status, and integrated PTY terminal.</i></sub>
+
+</div>
+
+---
+
+## Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>⚡ GPU-Accelerated Core</h3>
+      <ul>
+        <li><strong>Custom <code>wgpu</code> + <code>glyphon</code> Renderer</strong>: Custom WGSL shaders for UI quads, crisp text glyphs, and media textures.</li>
+        <li><strong>Rope-Backed Text Buffers</strong>: Powered by <code>ropey</code> with multi-cursor editing, code folding, split panes, and large-file mode.</li>
+        <li><strong>Zero-Latency Editing</strong>: Physical key-code shortcuts, command palette, quick file open, and minimap navigation.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🧠 AST &amp; Language Intelligence</h3>
+      <ul>
+        <li><strong>Tree-sitter AST Engine</strong>: Incremental syntax highlighting, structural AST selection expand/shrink, folding ranges, and document outlines.</li>
+        <li><strong>Full LSP Client</strong>: Autocomplete, hover docs, go-to-definition, references, rename, code actions, signature help, inlay hints, and formatting.</li>
+        <li><strong>Toolchain Manager</strong>: Auto-detects and installs LSP servers and DAP debuggers.</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🛠️ Integrated Dev Workflow</h3>
+      <ul>
+        <li><strong>Built-in PTY Terminal</strong>: Multi-tab terminal emulator (<code>portable-pty</code> + <code>vt100</code>) with direct file run/test actions.</li>
+        <li><strong>Git Integration</strong>: Stage/unstage, stage all, commit, inline file diffs, blame inspection, discard changes, and branch switching.</li>
+        <li><strong>DAP Debugger</strong>: Breakpoints, start/continue, step over/into/out, and session control.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🌐 Search, Remote &amp; Plugins</h3>
+      <ul>
+        <li><strong>Workspace Search &amp; Replace</strong>: Ripgrep-style <code>.gitignore</code>-aware regex search with case and whole-word toggles.</li>
+        <li><strong>Remote SSH Workspaces</strong>: Browse directories, read/write files, check Git branches, and run commands over SSH (<code>ssh://user@host:port/path</code>).</li>
+        <li><strong>Plugin Ecosystem</strong>: Manifest-driven plugins (<code>ride-plugin.toml</code>) for custom commands, keybindings, themes, and LSP overrides.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+---
 
 ## Architecture
 
-RIDE is organized as a Cargo workspace with five crates:
+RIDE is organized as a modular Cargo workspace with five specialized crates:
+
+```mermaid
+flowchart TB
+    App["ride-app<br/>(winit Desktop Shell, UI, Panes, Settings)"]
+    Render["ride-render<br/>(wgpu + glyphon GPU Renderer & WGSL Shaders)"]
+    Core["ride-core<br/>(Ropey Buffers, Git, Search, PTY, DAP, SSH, Plugins)"]
+    Syntax["ride-syntax<br/>(Tree-sitter AST, Highlighting, Folding, Outlines)"]
+    LSP["ride-lsp<br/>(JSON-RPC Client, Completions, Diagnostics, Actions)"]
+
+    App --> Render
+    App --> Core
+    App --> Syntax
+    App --> LSP
+    LSP -. "Language Metadata" .-> Syntax
+    Core -. "Themes & Config" .-> Render
+```
 
 | Crate | Responsibility |
 | --- | --- |
@@ -16,54 +103,46 @@ RIDE is organized as a Cargo workspace with five crates:
 | `ride-render` | GPU-accelerated 2D renderer built on `wgpu` and `glyphon` with custom WGSL shaders for UI quads, text glyphs, and media textures. |
 | `ride-app` | `winit` desktop application (`ride` binary) integrating the editor, split panes, command palette, sidebar panels, multi-tab PTY terminal, settings UI, and media preview. |
 
-## Features
+---
 
-- **Tree-sitter AST**: Incremental syntax highlighting, structural selection expansion/shrinking, code folding, and document symbol outlines across Rust, Python, JavaScript, TypeScript, JSON, C, HTML, and CSS.
-- **Language Server Protocol (LSP)**: Incremental and full document synchronization, autocomplete, hover documentation, go-to-definition, find references, symbol rename, code actions, document and workspace symbols, signature help, inlay hints, and document formatting.
-- **Git Integration**: Stage/unstage files, stage all, commit staged changes, view inline file diffs, inspect blame, discard changes, and switch branches.
-- **Workspace Search & Replace**: Ripgrep-style `.gitignore`-respecting search and replace across the workspace with regex, case-sensitivity, and whole-word toggles.
-- **Editing & Navigation**: Multi-cursor editing (next occurrence, cursors above/below), split panes (vertical and horizontal), quick file open, command palette, and large-file mode.
-- **Integrated Terminal**: Multi-tab PTY terminal emulator (`portable-pty` + `vt100`) with shell sessions, tab switching, and direct file run/test actions.
-- **Debugger (DAP)**: Debug Adapter Protocol client supporting breakpoints, start/continue, step over/into/out, and session control.
-- **Toolchain Manager**: Automatic detection and installation support for LSP servers and debug adapters (`rust-analyzer`, `pyright-langserver`, `typescript-language-server`, `clangd`, `gopls`, `codelldb`, `debugpy`).
-- **Remote SSH Workspace**: Browse directories, read/write files, check Git branches, and execute commands over SSH (`ssh://user@host:port/path` or `user@host:/path`).
-- **Plugin Ecosystem**: Manifest-driven plugins (`ride-plugin.toml`) with custom commands, keybindings, LSP server overrides, themes, and language associations. See [docs/PLUGINS.md](docs/PLUGINS.md).
+## Languages & Toolchains
+
+RIDE pairs built-in **Tree-sitter** grammars with automatic **LSP** and **DAP** toolchain detection:
+
+| Language | Tree-sitter AST | Language Server (LSP) | Debugger (DAP) |
+| --- | :---: | --- | :---: |
+| **Rust** | ✅ | `rust-analyzer` | `codelldb` |
+| **Python** | ✅ | `pyright-langserver` / `basedpyright-langserver` | `debugpy` |
+| **TypeScript / JavaScript** | ✅ | `typescript-language-server` | — |
+| **C / C++** | ✅ *(C grammar)* | `clangd` | `codelldb` |
+| **Go** | — | `gopls` | — |
+| **HTML / CSS / JSON** | ✅ | — | — |
+
+---
 
 ## Keyboard Shortcuts
 
 Global shortcuts use physical key codes so they work consistently across keyboard layouts.
 
-| Action | Shortcut |
-| --- | --- |
-| Command Palette | `Ctrl+Shift+P` |
-| Quick Open File | `Ctrl+P` |
-| Open Folder | `Ctrl+K` |
-| New File / New Window | `Ctrl+N` / `Ctrl+Shift+N` |
-| Save / Close Tab | `Ctrl+S` / `Ctrl+W` |
-| Find / Replace in File | `Ctrl+F` / `Ctrl+H` |
-| Find in Workspace | `Ctrl+Shift+F` |
-| Toggle Sidebar | `Ctrl+B` |
-| Split Editor Vertically | `Ctrl+\` |
-| Toggle Word Wrap | `Alt+Z` |
-| Open Settings | `Ctrl+,` |
-| Trigger Autocomplete | `Ctrl+Space` |
-| Signature Help | `Ctrl+Shift+Space` |
-| Show Hover Documentation | `Ctrl+Shift+H` |
-| Go to Definition / Find References | `F12` / `Shift+F12` |
-| Rename Symbol | `F2` |
-| Code Actions / Quick Fix | `Ctrl+.` |
-| Document / Workspace Symbols | `Ctrl+Shift+O` / `Ctrl+T` |
-| Format Document | `Ctrl+Shift+I` |
-| Add Next Occurrence | `Ctrl+D` |
-| Add Cursor Above / Below | `Ctrl+Alt+Up` / `Ctrl+Alt+Down` |
-| Clear Secondary Cursors | `Esc` |
-| Expand / Shrink AST Selection | `Alt+Shift+Right` / `Alt+Shift+Left` |
-| Toggle Terminal | ``Ctrl+` `` |
-| New Terminal Tab | `Ctrl+Shift+T` |
-| Debug Start / Continue | `F5` |
-| Toggle Breakpoint | `F9` |
-| Step Over / Into / Out | `F10` / `F11` / `Shift+F11` |
-| Increase / Decrease Font Size | `Ctrl+=` / `Ctrl+-` |
+| Action | Shortcut | Action | Shortcut |
+| --- | --- | --- | --- |
+| Command Palette | `Ctrl+Shift+P` | Trigger Autocomplete | `Ctrl+Space` |
+| Quick Open File | `Ctrl+P` | Signature Help | `Ctrl+Shift+Space` |
+| Open Folder | `Ctrl+K` | Show Hover Documentation | `Ctrl+Shift+H` |
+| New File / New Window | `Ctrl+N` / `Ctrl+Shift+N` | Go to Definition / References | `F12` / `Shift+F12` |
+| Save / Close Tab | `Ctrl+S` / `Ctrl+W` | Rename Symbol | `F2` |
+| Find / Replace in File | `Ctrl+F` / `Ctrl+H` | Code Actions / Quick Fix | `Ctrl+.` |
+| Find in Workspace | `Ctrl+Shift+F` | Document / Workspace Symbols | `Ctrl+Shift+O` / `Ctrl+T` |
+| Toggle Sidebar | `Ctrl+B` | Format Document | `Ctrl+Shift+I` |
+| Split Editor Vertically | `Ctrl+\` | Add Next Occurrence | `Ctrl+D` |
+| Toggle Word Wrap | `Alt+Z` | Add Cursor Above / Below | `Ctrl+Alt+Up` / `Ctrl+Alt+Down` |
+| Open Settings | `Ctrl+,` | Clear Secondary Cursors | `Esc` |
+| Toggle Terminal | ``Ctrl+` `` | Expand / Shrink AST Selection | `Alt+Shift+Right` / `Alt+Shift+Left` |
+| New Terminal Tab | `Ctrl+Shift+T` | Debug Start / Continue | `F5` |
+| Toggle Breakpoint | `F9` | Step Over / Into / Out | `F10` / `F11` / `Shift+F11` |
+| Increase / Decrease Font Size | `Ctrl+=` / `Ctrl+-` | | |
+
+---
 
 ## Building and Running
 
@@ -97,10 +176,16 @@ cargo run --release
 cargo test --workspace
 ```
 
+---
+
 ## Plugins
 
-RIDE supports extending commands, keybindings, LSP servers, themes, and language associations via local or Git-installed plugins. Read the plugin authoring guide in [docs/PLUGINS.md](docs/PLUGINS.md).
+RIDE supports extending commands, keybindings, LSP servers, themes, and language associations via local or Git-installed plugins (`ride-plugin.toml`).
+
+Read the full plugin authoring guide in **[docs/PLUGINS.md](docs/PLUGINS.md)**.
+
+---
 
 ## License
 
-Licensed under the MIT License.
+Licensed under the [MIT License](Cargo.toml).
