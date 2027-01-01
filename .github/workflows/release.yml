@@ -1,0 +1,265 @@
+name: Release Installers
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 0.3.0). Defaults to Cargo.toml version.'
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  prepare:
+    name: Resolve Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: ver
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+          elif [[ -n "${{ inputs.version }}" ]]; then
+            VERSION="${{ inputs.version }}"
+            VERSION="${VERSION#v}"
+            TAG="v${VERSION}"
+          else
+            VERSION=$(grep -m1 '^version = ' Cargo.toml | sed -E 's/version = "(.*)"/\1/')
+            TAG="v${VERSION}"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+  build-windows:
+    name: Windows (x86_64)
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release --target x86_64-pc-windows-msvc --bin ride
+
+      - name: Copy binary to target/release
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path target\release | Out-Null
+          Copy-Item target\x86_64-pc-windows-msvc\release\ride.exe target\release\ride.exe -Force
+
+      - name: Build NSIS Installer (.exe)
+        shell: pwsh
+        run: |
+          $nsis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) {
+            choco install nsis -y --no-progress
+          }
+          & $nsis /DVERSION=${{ needs.prepare.outputs.version }} packaging\windows\ride.nsi
+          Move-Item "packaging\windows\ride-${{ needs.prepare.outputs.version }}-x86_64-setup.exe" "ride-${{ needs.prepare.outputs.tag }}-x86_64-windows-setup.exe"
+
+      - name: Create Portable Zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist\win | Out-Null
+          Copy-Item target\release\ride.exe dist\win\ride.exe
+          Copy-Item README.md dist\win\README.md
+          Compress-Archive -Path dist\win\* -DestinationPath "ride-${{ needs.prepare.outputs.tag }}-x86_64-windows-portable.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-artifacts
+          path: |
+            ride-*-x86_64-windows-setup.exe
+            ride-*-x86_64-windows-portable.zip
+
+  build-linux:
+    name: Linux (x86_64)
+    needs: prepare
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            pkg-config \
+            libasound2-dev \
+            libxkbcommon-dev \
+            libwayland-dev \
+            libx11-dev \
+            libxcursor-dev \
+            libxi-dev \
+            libxrandr-dev \
+            dpkg-dev \
+            fakeroot
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release --bin ride
+
+      - name: Create .tar.gz archive
+        run: |
+          mkdir -p dist/tar
+          cp target/release/ride dist/tar/ride
+          cp packaging/linux/ride.desktop dist/tar/ride.desktop
+          cp assets/ride-icon.png dist/tar/ride.png
+          cp README.md dist/tar/README.md
+          tar -czf "ride-${{ needs.prepare.outputs.tag }}-x86_64-linux.tar.gz" -C dist/tar .
+
+      - name: Create .deb package
+        run: |
+          VER="${{ needs.prepare.outputs.version }}"
+          PKG="dist/deb/ride_${VER}_amd64"
+          mkdir -p "$PKG/DEBIAN" \
+                   "$PKG/usr/bin" \
+                   "$PKG/usr/share/applications" \
+                   "$PKG/usr/share/icons/hicolor/256x256/apps" \
+                   "$PKG/usr/share/icons/hicolor/scalable/apps"
+          cp target/release/ride "$PKG/usr/bin/ride"
+          chmod 755 "$PKG/usr/bin/ride"
+          cp packaging/linux/ride.desktop "$PKG/usr/share/applications/ride.desktop"
+          cp assets/ride-icon.png "$PKG/usr/share/icons/hicolor/256x256/apps/ride.png"
+          cp assets/ride-icon.svg "$PKG/usr/share/icons/hicolor/scalable/apps/ride.svg"
+          cat > "$PKG/DEBIAN/control" <<EOF
+          Package: ride
+          Version: ${VER}
+          Section: editors
+          Priority: optional
+          Architecture: amd64
+          Maintainer: RIDE Contributors <noreply@github.com>
+          Depends: libc6, libxkbcommon0, libx11-6
+          Recommends: libwayland-client0, libasound2 | libasound2t64, libvulkan1
+          Description: Native, GPU-accelerated code editor and IDE written in Rust
+           RIDE is a native, GPU-accelerated code editor and IDE built with wgpu,
+           glyphon, winit, Tree-sitter, LSP, DAP, Git, and integrated PTY terminal.
+          EOF
+          fakeroot dpkg-deb --build "$PKG" "ride-${{ needs.prepare.outputs.tag }}-x86_64-linux.deb"
+
+      - name: Create .AppImage
+        run: |
+          APPDIR="dist/AppDir"
+          mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+          cp target/release/ride "$APPDIR/usr/bin/ride"
+          chmod 755 "$APPDIR/usr/bin/ride"
+          cp packaging/linux/ride.desktop "$APPDIR/ride.desktop"
+          cp packaging/linux/ride.desktop "$APPDIR/usr/share/applications/ride.desktop"
+          cp assets/ride-icon.png "$APPDIR/ride.png"
+          cp assets/ride-icon.png "$APPDIR/usr/share/icons/hicolor/256x256/apps/ride.png"
+          cat > "$APPDIR/AppRun" <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "${0}")")"
+          exec "${HERE}/usr/bin/ride" "$@"
+          EOF
+          chmod +x "$APPDIR/AppRun"
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool "$APPDIR" "ride-${{ needs.prepare.outputs.tag }}-x86_64-linux.AppImage"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifacts
+          path: |
+            ride-*-x86_64-linux.tar.gz
+            ride-*-x86_64-linux.deb
+            ride-*-x86_64-linux.AppImage
+
+  build-macos:
+    name: macOS (${{ matrix.arch }})
+    needs: prepare
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            target: aarch64-apple-darwin
+          - arch: x86_64
+            target: x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release --target ${{ matrix.target }} --bin ride
+
+      - name: Create RIDE.app bundle & .dmg
+        run: |
+          VER="${{ needs.prepare.outputs.version }}"
+          TAG="${{ needs.prepare.outputs.tag }}"
+          ARCH="${{ matrix.arch }}"
+          APP="dist/dmg/RIDE.app"
+
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          cp "target/${{ matrix.target }}/release/ride" "$APP/Contents/MacOS/ride"
+          chmod +x "$APP/Contents/MacOS/ride"
+
+          sed "s/__VERSION__/${VER}/g" packaging/macos/Info.plist > "$APP/Contents/Info.plist"
+
+          mkdir -p AppIcon.iconset
+          sips -z 16 16     assets/ride-icon.png --out AppIcon.iconset/icon_16x16.png
+          sips -z 32 32     assets/ride-icon.png --out AppIcon.iconset/icon_16x16@2x.png
+          sips -z 32 32     assets/ride-icon.png --out AppIcon.iconset/icon_32x32.png
+          sips -z 64 64     assets/ride-icon.png --out AppIcon.iconset/icon_32x32@2x.png
+          sips -z 128 128   assets/ride-icon.png --out AppIcon.iconset/icon_128x128.png
+          sips -z 256 256   assets/ride-icon.png --out AppIcon.iconset/icon_128x128@2x.png
+          sips -z 256 256   assets/ride-icon.png --out AppIcon.iconset/icon_256x256.png
+          cp assets/ride-icon.png AppIcon.iconset/icon_256x256@2x.png
+          iconutil -c icns AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
+
+          ln -s /Applications dist/dmg/Applications
+          hdiutil create -volname "RIDE" -srcfolder dist/dmg -ov -format UDZO "ride-${TAG}-${ARCH}-macos.dmg"
+          tar -czf "ride-${TAG}-${ARCH}-macos.tar.gz" -C "target/${{ matrix.target }}/release" ride
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}-artifacts
+          path: |
+            ride-*-macos.dmg
+            ride-*-macos.tar.gz
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [prepare, build-windows, build-linux, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        working-directory: release-assets
+        run: sha256sum * > SHA256SUMS.txt
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: RIDE ${{ needs.prepare.outputs.tag }}
+          generate_release_notes: true
+          files: release-assets/*

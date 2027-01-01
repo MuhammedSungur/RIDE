@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=RIDE
+Comment=Native, GPU-accelerated code editor and IDE written in Rust
+Exec=ride %F
+Icon=ride
+Terminal=false
+Type=Application
+Categories=Development;IDE;TextEditor;
+MimeType=text/plain;inode/directory;
+StartupWMClass=ride
+Keywords=rust;editor;ide;code;

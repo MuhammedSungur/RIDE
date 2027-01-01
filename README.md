@@ -7,13 +7,14 @@
 Built from the ground up with **`wgpu`**, **`glyphon`**, **`winit`**, and **Tree-sitter** — combining low-latency rendering, incremental AST intelligence, built-in LSP/DAP, PTY terminal, Git, and remote SSH workspaces.
 
 <p>
+  <a href="https://github.com/MuhammedSungur/RIDE/releases/latest"><img src="https://img.shields.io/github/v/release/MuhammedSungur/RIDE?style=for-the-badge&color=FF6B1A&label=Download" alt="Latest Release" /></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-Edition%202024-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Rust Edition 2024" /></a>
-  <img src="https://img.shields.io/badge/Version-0.3.0-FF6B1A?style=for-the-badge" alt="Version 0.3.0" />
   <img src="https://img.shields.io/badge/GPU-wgpu%2024%20%2B%20glyphon-171A22?style=for-the-badge&logo=webgpu&logoColor=FF8A3D" alt="wgpu + glyphon" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-232836?style=for-the-badge" alt="MIT License" /></a>
+  <a href="Cargo.toml"><img src="https://img.shields.io/badge/License-MIT-232836?style=for-the-badge" alt="MIT License" /></a>
 </p>
 
 <p>
+  <a href="#download--install">Download</a> •
   <a href="#features">Features</a> •
   <a href="#architecture">Architecture</a> •
   <a href="#languages--toolchains">Languages & Toolchains</a> •
@@ -29,6 +30,24 @@ Built from the ground up with **`wgpu`**, **`glyphon`**, **`winit`**, and **Tree
 <sub><i>RIDE v0.3 running the built-in Obsidian &amp; Orange theme with Explorer, Minimap, Git status, and integrated PTY terminal.</i></sub>
 
 </div>
+
+---
+
+## Download & Install
+
+Prebuilt installers and binaries for **Windows**, **Linux**, and **macOS** are available on the **[GitHub Releases](https://github.com/MuhammedSungur/RIDE/releases/latest)** page — no Rust toolchain required.
+
+| Platform | Installer / Package | Notes |
+| --- | --- | --- |
+| **Windows (x86_64)** | `ride-*-x86_64-windows-setup.exe` | Standard Windows installer (Start Menu &amp; Desktop shortcuts) |
+| **Windows (Portable)** | `ride-*-x86_64-windows-portable.zip` | Extract and run `ride.exe` |
+| **Linux (Debian / Ubuntu)** | `ride-*-x86_64-linux.deb` | Install with `sudo dpkg -i ride-*-x86_64-linux.deb` |
+| **Linux (Universal)** | `ride-*-x86_64-linux.AppImage` | `chmod +x ride-*.AppImage && ./ride-*.AppImage` |
+| **Linux (Tarball)** | `ride-*-x86_64-linux.tar.gz` | Standalone binary + `.desktop` entry |
+| **macOS (Apple Silicon)** | `ride-*-arm64-macos.dmg` | Drag `RIDE.app` into `Applications` |
+| **macOS (Intel)** | `ride-*-x86_64-macos.dmg` | Drag `RIDE.app` into `Applications` |
+
+> **macOS note:** Since the `.app` is not notarized with an Apple Developer certificate yet, on first launch you may need to right-click `RIDE.app` → **Open**, or run `xattr -cr /Applications/RIDE.app`.
 
 ---
 
